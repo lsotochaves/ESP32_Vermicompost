@@ -1,111 +1,121 @@
-# Vermicompost Monitor — Arquitectura de firmware (ESP32-D0WD-V3)
+# Vermicompost Monitor — Arquitectura de firmware
 
-Primera arquitectura para monitoreo de una cama de vermicompost: el equipo
-permanece en **deep sleep**, **muestrea** cada cierto intervalo y **envía** en
-otro intervalo (independiente). Está diseñada para soportar *cualquier* tipo de
-sensor (temperatura, humedad, pH, CO₂, NH₃, ...) sin tocar la orquestación.
+El monitor usa una sola imagen de firmware para ESP32 con PlatformIO y Arduino.
+El prototipo explora cómo adquirir lecturas, transmitirlas por lotes y usar
+*deep sleep* entre ciclos. La política de adquisición, envío y sueño está abierta.
 
-## Idea central: deep sleep no es un `loop()`
+## Requisitos del prototipo
 
-Con deep sleep, cada despertar es un **reboot**: se ejecuta `setup()` de nuevo y
-no sobrevive ningún objeto. Lo único persistente es la **RTC memory**
-(`RTC_DATA_ATTR`, ~8 KB). De ahí salen tres decisiones de diseño:
+Esta sección define el comportamiento esperado. Las diferencias con la
+implementación actual se registran en «Correcciones pendientes en el firmware».
 
-1. El **Scheduler** no es un timer corriendo, sino lógica que en cada despertar
-   decide la acción y cuánto dormir. Su reloj y marcas de tiempo viven en RTC.
-2. El **buffer de lecturas** (`RtcDataStore`) vive en RTC memory, no en RAM
-   normal (que se borra al dormir).
-3. Los **sensores** son efímeros: se reconstruyen cada despertar, por eso no
-   guardan estado de orquestación. Solo saben inicializarse y medir.
+- Medir la temperatura del lecho, la temperatura y humedad relativa ambientales,
+  y la humedad y conductividad eléctrica del sustrato. La CWT-Soil-THCPH-S
+  también mide temperatura del sustrato y pH. En banco se evaluará qué lecturas
+  se incorporarán. [Ficha de la sonda](hardware/cwt-soil-thcph-s/README.md)
+- Aislar y reportar los fallos de cada sensor para que los demás sigan midiendo.
+- Conservar las lecturas en memoria RTC entre despertares. Conservar el lote
+  ante un fallo de envío y retirarlo solo tras confirmar su entrega. Reportar
+  cuando el búfer esté lleno y rechace lecturas.
+- Verificar las medidas antes de usarlas para evaluar el sustrato y registrar
+  la calibración cuando corresponda. La exactitud requerida, los rangos de
+  operación y la retención ante cortes de energía siguen por definir.
 
-> Vermicompost es un proceso lento (cambios en horas), así que muestrear cada
-> 15–30 min y dormir el resto es ideal para batería/solar.
+## Contrato de datos
 
-## Capas y responsabilidades
+El contrato describe el significado de los datos. El tipo `Reading` actual
+cubre la identidad, el valor y el tiempo de muestreo. El estado de la lectura y
+la referencia de calibración siguen pendientes de implementación.
 
-| Capa            | Archivo                         | Sabe                                  | NO sabe                          |
-|-----------------|---------------------------------|---------------------------------------|----------------------------------|
-| Orquestación    | `src/main.cpp`                  | el flujo de un despertar              | detalles de cada protocolo       |
-| Decisión        | `lib/Scheduler/Scheduler.*`     | cuándo muestrear / enviar             | cómo se duerme, qué es un sensor |
-| Energía         | `lib/Scheduler/PowerManager.*`  | cómo entrar en deep sleep (timer/GPIO)| cuándo hacerlo                   |
-| Registro        | `lib/SensorManager/*`           | muestrear a todos vía `ISensor`       | el protocolo concreto            |
-| Sensor          | `lib/Sensors/*` + `ISensor`     | inicializarse y medir                 | cada cuánto, a dónde van datos   |
-| Bus (opcional)  | `core/IBus.h`                   | leer/escribir un dispositivo digital  | qué significan los datos         |
-| Almacenamiento  | `lib/DataStore/RtcDataStore.*`  | acumular lecturas entre sleeps        | cómo se envían                   |
-| Transporte      | `lib/Transport/*` + `ITransport`| subir un lote (WiFi/MQTT/LoRa...)     | cuándo enviar, qué sensores hay  |
+| Elemento | Significado |
+| --- | --- |
+| `sensorId` | Identifica la unidad física que produjo la lectura. Se mantiene entre despertares y se comparte entre las métricas de un mismo sensor. |
+| `metricId` | Identifica qué se midió. La temperatura del lecho y la ambiental se deben distinguir aunque compartan unidad. Los IDs internos actuales están en [`Reading.h`](include/core/Reading.h). |
+| Valor y unidad | Temperatura en °C y humedad relativa ambiental en % HR. La salida analógica actual es un índice de humedad de 0 a 100 entre dos referencias. La CWT-Soil-THCPH-S reporta conductividad en µS/cm. Quedan por definir los métodos de referencia para las mediciones del sustrato y la base de la escala de humedad de la sonda. |
+| Tiempo de muestreo | Actualmente se estima en segundos desde el arranque a partir del sueño programado. Se debe indicar esa referencia al transmitirlo. La hora UTC queda pendiente. |
+| Estado y calibración | Distinguir una lectura válida de una lectura ausente por fallo o de un valor sin calibrar cuando esta sea necesaria. Reservar el valor cero para una medición real. Identificar la calibración aplicada cuando corresponda. |
 
-## Estructura de directorios
+El envío previsto agrupa lecturas de un mismo nodo en un lote. Antes de
+implementar el envío, definir el formato serializado, los nombres de campos,
+la codificación de los estados y el criterio de confirmación del lote. Añadir
+un ejemplo de mensaje cuando se tomen esas decisiones.
 
-```
-vermicompost-monitor/
-├── platformio.ini              Configuración de build (board, flags, lib_deps)
-├── include/core/               Interfaces COMPARTIDAS (el "contrato" del sistema)
-│   ├── Reading.h               Struct de una medición + catálogo de métricas
-│   ├── ISensor.h               Contrato único de todo sensor
-│   ├── IBus.h                  Abstracción de bus digital (I2C/SPI), opcional
-│   └── ITransport.h            Abstracción de envío
-├── lib/                        Componentes modulares (cada carpeta = librería)
-│   ├── Scheduler/              Scheduler (decisión) + PowerManager (deep sleep)
-│   ├── DataStore/              Buffer en RTC memory
-│   ├── SensorManager/          Registro + muestreo uniforme
-│   ├── Sensors/                Drivers concretos (analógico, 1-Wire, ...)
-│   └── Transport/              WiFi + MQTT (esqueleto)
-├── src/main.cpp                Une todo: despierta → orquesta → duerme
-├── hardware_tests/             Sketches de prueba con su propio setup()/loop()
-├── test/                       Unit tests sin hardware (Scheduler es testeable)
-└── PRUEBAS.md                  Bitácora de pruebas realizadas
-```
+## Responsabilidades
 
-> **hardware_tests/** guarda sketches que validan un componente contra hardware
-> real (p. ej. `test_deepSlp_temp.cpp`). Cada uno trae su propio `setup()`/`loop()`,
-> por eso vive **fuera** de `src/`: PlatformIO solo compila `src/` por defecto, así
-> no colisiona con el `setup()` de `main.cpp`. Para correr uno, apuntá el build a
-> ese archivo (`build_src_filter` / `src_dir` en `platformio.ini`). Los resultados
-> se anotan en `PRUEBAS.md`.
+| Componente | Responsabilidad |
+| --- | --- |
+| [`src/main.cpp`](src/main.cpp) | Configura los dispositivos, los registra explícitamente y coordina un ciclo de despertar. |
+| [`Scheduler`](lib/Scheduler/Scheduler.cpp) | En el firmware actual decide cuándo intentar un envío y calcula cuánto dormir. Conserva el estado de planificación en RTC. |
+| [`PowerManager`](lib/Scheduler/PowerManager.cpp) | Configura el temporizador y ejecuta el *deep sleep*. |
+| [`SensorManager`](lib/SensorManager/SensorManager.cpp) | Inicializa y recorre la lista de sensores registrados mediante `ISensor`. |
+| [`lib/Sensors/`](lib/Sensors/) | Aloja los controladores. Cada uno maneja la comunicación y la interpretación propias de su dispositivo. |
+| [`include/core/`](include/core/) | Define `ISensor`, `Reading`, el catálogo de métricas y los contratos de bus y transporte. |
+| [`RtcDataStore`](lib/DataStore/RtcDataStore.cpp) | Acumula lecturas entre despertares en un búfer de capacidad fija. Un corte de alimentación pierde ese contenido. |
+| [`lib/Transport/`](lib/Transport/) | Es el punto de integración para enviar lotes. La implementación de Wi-Fi y MQTT sigue pendiente. |
 
-`include/core` es el corazón reutilizable: **otros módulos del sistema general**
-dependen de estas interfaces, no de implementaciones concretas.
+## Ciclo de adquisición en exploración
 
-## Flujo de un despertar
+Un ciclo candidato consiste en despertar, tomar lecturas, intentar enviar un
+lote y volver a dormir. Se puede explorar un número configurable de rondas de
+lectura o un período de muestreo durante el cual se tomen varias lecturas. Las
+rondas y el período también se pueden combinar.
 
-```
-wake (timer RTC)
-  → Scheduler.onWake()           ¿SampleOnly o SampleAndSend?
-  → SensorManager.sampleAll()    wake → sample → sleep de cada ISensor
-  → RtcDataStore.append(...)     persistir en RTC memory
-  → si SampleAndSend:
-        Transport.connect()      enciende WiFi
-        Transport.send(buffer)   sube el lote
-        store.clear()            si tuvo éxito
-        Transport.disconnect()   apaga WiFi
-  → PowerManager.deepSleepFor(n) duerme hasta el próximo evento (no retorna)
-```
+Quedan por definir la cantidad de rondas, la duración de la ventana de
+muestreo, el intervalo entre lecturas, cuándo enviar y cuánto dormir. Todos
+son parámetros o decisiones del prototipo por probar.
 
-Leer y enviar nunca ocurren a la vez: el WiFi solo se enciende en el paso de
-envío, lo que además evita el conflicto ADC2 + WiFi del ESP32.
+El firmware actual toma una muestra por despertar y programa el envío con un
+intervalo aparte. Se conserva como referencia de implementación mientras se
+prueban las opciones de adquisición.
 
-## Cómo se extiende
+## Registro de sensores
 
-- **Nuevo sensor** (p. ej. pH): crear `lib/Sensors/PhSensor.{h,cpp}` que herede
-  de `ISensor`, añadir su métrica en `Reading.h`, y una línea `sensors.add(&ph)`
-  en `main.cpp`. Nada más cambia.
-- **Otro transporte** (LoRa): nueva clase que implemente `ITransport`.
-- **Alerta por umbral**: usar `PowerManager::enableExternalWake()` para despertar
-  por GPIO ante una condición crítica, no solo por timer.
+Crear cada controlador en `main.cpp` con su configuración y registrarlo con
+`sensors.add(&sensor)`. Cada unidad física tiene un `sensorId` propio. Su
+controlador devuelve una o varias lecturas con ese mismo ID y un `metricId`
+distinto para cada variable. El sensor ambiental se registra una vez para
+temperatura y humedad. Al integrar la CWT-Soil-THCPH-S, registrarla
+una vez y emitir una lectura por cada variable validada para el prototipo.
 
-## Notas de hardware (ESP32-D0WD-V3)
+Las pruebas de banco se mantienen en `hardware_tests/` y sus resultados se
+anotan en [Pruebas.md](Pruebas.md). El DS18B20 ya tiene controlador y pruebas
+documentadas. El firmware principal registra actualmente `SoilMoistureAnalog`
+y tiene desactivado el registro del DS18B20.
 
-- Sensores analógicos: usar **ADC1** (GPIO 32–39) para que funcionen con WiFi.
-- Evitar GPIO 6–11 (flash). Cuidado con strapping pins (0,2,4,5,12,15) al bootear.
-- RTC slow memory ~8 KB: ajustar `VERMI_RTC_BUFFER_CAPACITY` según `sizeof(Reading)`.
-- La RTC memory sobrevive el deep sleep, pero NO un corte de energía. Si los
-  datos son críticos, persistir en flash (NVS/LittleFS) en vez de (o además de) RTC.
-- Timestamps: aquí son monotónicos (segundos desde el primer boot). Para hora
-  real, sincronizar por NTP en el ciclo de envío.
+## Documentación física y calibración
 
-## Estado del esqueleto
+- Registrar cada dispositivo en el [inventario de hardware](hardware/inventory.md).
+  Usar el modelo y las especificaciones de la ficha aportada para ese
+  componente. Registrar los datos no especificados y las pruebas de banco
+  con su alcance concreto.
+  Para asignar pines, consultar el pinout y las reglas de selección del
+  inventario antes de configurar el montaje.
+- `hardware/wiring.md` será la referencia textual del prototipo. Incluirá
+  conectores, pines y GPIO, alimentación, tierra, niveles lógicos, buses y
+  componentes de interfaz que estén confirmados. Indicar si cada conexión se
+  verificó en banco o todavía está prevista.
+- Un SVG junto a `hardware/wiring.md` facilitará el montaje y la revisión
+  visual de conexiones, alimentación compartida y buses. Empezar por el
+  cableado verificado, con etiquetas legibles y revisión del montaje. Si se
+  crea con un editor de diagramas, conservar también el archivo editable.
+  La tabla de cableado seguirá siendo la referencia para consultar valores y
+  fuentes. Actualizarla junto con el SVG cuando cambie el montaje.
+- Mantener el procedimiento de calibración o verificación en la ficha del
+  sensor. Registrar las observaciones y los coeficientes por unidad, con fecha,
+  referencia y condiciones del ensayo. Para la sonda de sustrato, registrar
+  también el material ensayado cuando afecte la medida.
 
-Compilable como estructura. Tienen implementación real: `Scheduler`,
-`PowerManager`, `RtcDataStore`, `SensorManager` y `SoilMoistureAnalog`.
-Son esqueletos a completar: `TemperatureDS18B20` (1-Wire) y `WiFiMqttTransport`
-(faltan librerías y credenciales, marcadas con TODO).
+Para fallos y conversiones, priorizar pruebas de lógica sin hardware y pruebas
+de banco para el comportamiento físico.
+
+## Correcciones pendientes en el firmware
+
+1. El transporte de prueba devuelve éxito sin transmitir. Actualmente
+   `main.cpp` puede vaciar el búfer con ese resultado. Conservar los datos
+   cuando el transporte esté incompleto o falle.
+2. `SensorManager` descarta el resultado de `begin()`. Omitir y reportar los
+   sensores que fallen al inicializar, y continuar con los demás.
+3. La configuración de la sonda analógica usa un ID de métrica como ID de
+   dispositivo. Asignar un ID propio a cada unidad registrada.
+4. `main.cpp` ignora los rechazos del búfer RTC lleno. Reportar los rechazos y
+   revisar la capacidad al agregar sensores que producen varias lecturas.
