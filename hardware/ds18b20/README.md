@@ -35,8 +35,8 @@ Conexión para alimentación local de tres hilos.
 
 | Señal del DS18B20 | Conexión prevista |
 | --- | --- |
-| `VDD` | `3V3` de la placa |
-| `DQ` | `D4` (`GPIO4`), con resistencia de 4,7 kΩ entre `DQ` y `3V3` |
+| `VDD` | Riel de 3,3 V del RECOM en el [montaje conjunto](../guia%20de%20conexiones.md) |
+| `DQ` | `D4` (`GPIO4`), con resistencia de 4,7 kΩ entre `DQ` y el mismo riel de 3,3 V |
 | `GND` | Tierra común con la placa |
 
 La conexión se basa en la figura 7 (p. 7). `D4` es el pin registrado en la
@@ -58,7 +58,8 @@ del cable y la estanqueidad de la sonda. La alimentación parásita requiere un
   Reportar una desconexión o lectura fallida como fallo de adquisición.
 - La [bitácora de banco](../../Pruebas.md#ds18b20--sensor-de-temperatura) registra
   respuesta al calentamiento, reconexión y un ciclo de lectura tras *deep sleep*.
-  El registro del DS18B20 en [main.cpp](../../src/main.cpp) sigue desactivado.
+  [main.cpp](../../src/main.cpp) activa la [prueba conjunta por WiFi](../../hardware_tests/test_cwt_temp_moist.cpp)
+  con el DS18B20 en D4. El ciclo alternativo con sueño profundo lo deja desactivado.
 - **Verificación pendiente.** Comparar la sonda con un termómetro de referencia
   en el rango de uso y registrar la unidad ensayada, el método y las diferencias
   observadas. Los ensayos funcionales existentes no cuantifican la exactitud.

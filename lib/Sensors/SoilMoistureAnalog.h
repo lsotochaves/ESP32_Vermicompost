@@ -17,10 +17,12 @@ public:
     size_t sample(Reading* out, size_t maxOut, uint32_t now) override;
     const char* name() const override { return "SoilMoistureAnalog"; }
     uint16_t    id()   const override { return _id; }
+    int lastRaw() const { return _raw; }
 
 private:
     uint16_t _id;
     int _pin, _dry, _wet;
+    int _raw = -1;
 };
 
 } // namespace vermi

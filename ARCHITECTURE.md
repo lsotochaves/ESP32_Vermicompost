@@ -4,6 +4,13 @@ El monitor usa una sola imagen de firmware para ESP32 con PlatformIO y Arduino.
 El prototipo explora cómo adquirir lecturas, transmitirlas por lotes y usar
 *deep sleep* entre ciclos. La política de adquisición, envío y sueño está abierta.
 
+La compilación predeterminada activa `TEST_CWT_TEMP_MOIST` en
+[`src/main.cpp`](src/main.cpp). La [prueba conjunta](hardware_tests/test_cwt_temp_moist.cpp)
+consulta cada dos segundos la CWT (ID 1), el DS18B20 (ID 2) y el HW-101
+(ID 3). Sirve la última muestra por HTTP en la red WiFi local mediante
+[`MonitorWeb.h`](hardware_tests/MonitorWeb.h). El ciclo con memoria RTC,
+transporte por lotes y sueño profundo descrito abajo queda desactivado en esta prueba.
+
 ## Requisitos del prototipo
 
 Esta sección define el comportamiento esperado. Las diferencias con la
@@ -64,7 +71,7 @@ Quedan por definir la cantidad de rondas, la duración de la ventana de
 muestreo, el intervalo entre lecturas, cuándo enviar y cuánto dormir. Todos
 son parámetros o decisiones del prototipo por probar.
 
-El firmware actual toma una muestra por despertar y programa el envío con un
+El ciclo alternativo toma una muestra por despertar y programa el envío con un
 intervalo aparte. Se conserva como referencia de implementación mientras se
 prueban las opciones de adquisición.
 
@@ -79,7 +86,7 @@ una vez y emitir una lectura por cada variable validada para el prototipo.
 
 Las pruebas de banco se mantienen en `hardware_tests/` y sus resultados se
 anotan en [Pruebas.md](Pruebas.md). El DS18B20 ya tiene controlador y pruebas
-documentadas. El firmware principal registra actualmente `SoilMoistureAnalog`
+documentadas. El ciclo alternativo registra actualmente `SoilMoistureAnalog`
 y tiene desactivado el registro del DS18B20.
 
 ## Documentación física y calibración
@@ -90,11 +97,11 @@ y tiene desactivado el registro del DS18B20.
   con su alcance concreto.
   Para asignar pines, consultar el pinout y las reglas de selección del
   inventario antes de configurar el montaje.
-- `hardware/wiring.md` será la referencia textual del prototipo. Incluirá
+- La [guía de conexiones](hardware/guia%20de%20conexiones.md) incluye el diagrama,
   conectores, pines y GPIO, alimentación, tierra, niveles lógicos, buses y
   componentes de interfaz que estén confirmados. Indicar si cada conexión se
   verificó en banco o todavía está prevista.
-- Un SVG junto a `hardware/wiring.md` facilitará el montaje y la revisión
+- Un SVG junto a la guía facilitará el montaje y la revisión
   visual de conexiones, alimentación compartida y buses. Empezar por el
   cableado verificado, con etiquetas legibles y revisión del montaje. Si se
   crea con un editor de diagramas, conservar también el archivo editable.
@@ -108,7 +115,7 @@ y tiene desactivado el registro del DS18B20.
 Para fallos y conversiones, priorizar pruebas de lógica sin hardware y pruebas
 de banco para el comportamiento físico.
 
-## Correcciones pendientes en el firmware
+## Correcciones pendientes en el ciclo con sueño profundo
 
 1. El transporte de prueba devuelve éxito sin transmitir. Actualmente
    `main.cpp` puede vaciar el búfer con ese resultado. Conservar los datos

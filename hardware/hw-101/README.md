@@ -29,14 +29,14 @@ conductores en la unidad física. El esquema del PDF usa un Arduino Uno.
 
 | Señal del HW-101 | Conexión prevista |
 | --- | --- |
-| Alimentación | Línea `3V3` de la placa una vez comprobada la tensión en la sonda |
+| Alimentación | Riel de 3,3 V del RECOM en el [montaje conjunto](../guia%20de%20conexiones.md) |
 | Tierra | `GND` común |
 | Salida analógica | `D34` (`GPIO34`, `ADC1_CH6`) tras verificar la tensión de salida |
 
 `GPIO34` es la entrada ya configurada en el firmware y pertenece a ADC1.
-Medir la salida con un multímetro antes de conectarla al GPIO. Elegir y
-registrar una atenuación que cubra el rango observado y comprobar que el ADC
-responde sin saturarse. En Arduino-ESP32, la resolución y la atenuación son
+Medir la salida con un multímetro antes de conectarla al GPIO. El controlador
+usa `ADC_11db`. Comprobar que el ADC responde sin saturarse.
+En Arduino-ESP32, la resolución y la atenuación son
 ajustes distintos. [Pinout de la placa](../inventory.md#pinout-de-la-placa-de-30-pines) · [ADC en Arduino-ESP32](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogsetpinattenuation)
 
 ## Calibración y significado de la lectura
@@ -62,8 +62,8 @@ la respuesta (p. 4).
 
 El [controlador analógico existente](../../lib/Sensors/SoilMoistureAnalog.cpp)
 lee a 12 bits y convierte dos valores de referencia en un índice de 0 a 100.
-La [configuración actual](../../src/main.cpp) usa `GPIO34`, `dryRaw = 3200` y
-`wetRaw = 1200`. Esas constantes son valores actuales del código. Su
+El [monitor WiFi](../../hardware_tests/test_cwt_temp_moist.cpp) muestra también
+la lectura cruda y usa `GPIO34`, `DRY_RAW = 3200` y `WET_RAW = 1200`. Su
 validación para el HW-101 queda pendiente. Los valores `520` y `260` de la
 ficha son ejemplos del Arduino Uno y se deben sustituir por mediciones del
 montaje con ESP32.

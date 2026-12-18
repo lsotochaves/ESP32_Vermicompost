@@ -21,6 +21,7 @@ enum MetricId : uint16_t {
     METRIC_PH              = 4,   // substrate pH
     METRIC_CO2_PPM         = 5,   // CO2 concentration, ppm
     METRIC_NH3_PPM         = 6,   // ammonia, ppm (toxic to worms in excess)
+    METRIC_SOIL_EC_US_CM   = 7,   // substrate conductivity, µS/cm
     // ... future metrics
 };
 

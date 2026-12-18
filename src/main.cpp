@@ -1,3 +1,20 @@
+// Comentar ambas pruebas para volver al ciclo con deep sleep.
+#define TEST_CWT_TEMP_MOIST
+// #define TEST_CWT
+
+#if defined(TEST_CWT_TEMP_MOIST) || defined(TEST_CWT)
+// PlatformIO busca las dependencias de la prueba desde src.
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#ifdef TEST_CWT_TEMP_MOIST
+#include <OneWire.h>
+#include <DallasTemperature.h>
+#include "../hardware_tests/test_cwt_temp_moist.cpp"
+#else
+#include "../hardware_tests/test_cwt.cpp"
+#endif
+#else
 #include <Arduino.h>
 #include "core/Reading.h"
 #include "Scheduler.h"
@@ -73,3 +90,4 @@ void setup() {
 void loop() {
     // Deep sleep restarts the ESP32 in setup(), so loop() is never reached.
 }
+#endif

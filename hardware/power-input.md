@@ -15,6 +15,10 @@ Para cablear el jack, identificar el contacto central, el exterior y el
 contacto conmutado con el esquema de la p. 1 y una prueba de continuidad
 con el circuito sin alimentación.
 
+En el jack probado, la patilla central es `GND` y la más alejada de la boca
+del jack es el positivo. La tercera patilla es el contacto conmutado y se
+deja libre. El adaptador de 9 V entregó **+9,5 V CC** en su salida.
+
 ## Fuentes disponibles
 
 Hay una fuente de pared de 120–240 V a 9 V y fuentes de 3 V y 5 V. Para usar
