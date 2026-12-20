@@ -1,8 +1,8 @@
 # Guía de conexiones
 
 Este montaje conecta la ESP32 DevKit V1 de 30 pines a tres sondas del lecho.
-El [monitor WiFi](../hardware_tests/test_cwt_temp_moist.cpp) identifica cada
-medición por sonda. La prueba conjunta en banco queda pendiente.
+El [diagnóstico activo](../hardware_tests/test_cwt.cpp) solo consulta la CWT.
+El diagrama conserva las conexiones de las tres sondas para la prueba conjunta.
 
 **Desenchufe el adaptador de la pared y retire el USB antes de mover cables.**
 A la protoboard solo llega corriente continua de baja tensión. Los 120 V de
@@ -165,6 +165,38 @@ y el conector de la sonda.
    no resuelve, use la IP de la ESP32 asignada por el router. La salida
    serie a 115200 baudios también imprime la IP al conectar.
 
+### Diagnóstico de la CWT
+
+Con `TEST_CWT` activo, el monitor consulta la dirección 1 a 4800 8N1 cada
+segundo. Cuenta los flancos de alto a bajo en RX2 desde el inicio de la
+consulta hasta que llega la trama o se agota la espera de 500 ms.
+`HIGH` o `LOW` describe solo el nivel al final. El contador incluye el eco.
+`8/8` indica los bytes que la UART reporta escritos, sin confirmar su llegada a la sonda.
+
+`RX total` cuenta los bytes leídos durante la consulta. El receptor separa los
+ecos completos de la solicitud y busca la respuesta de tres registros
+(`01 03 06`, 11 bytes) o una excepción (`01 83`, 5 bytes). Solo acepta
+tramas con CRC válido. `Bytes descartados` excluye los ecos completos y la
+trama que se muestra en `RX hex`.
+
+Por ejemplo, si llegaron 7 bytes ajenos seguidos de una respuesta válida,
+el monitor indicará `RX total: 18 bytes`, `Bytes descartados: 7` y
+`Trama: 11 bytes`. Si aparecen solo `01 03 06 00` y se agota la espera,
+la cabecera llegó pero faltan siete bytes. No se muestran medidas en ese caso.
+
+| Resultado | Qué revisar |
+| --- | --- |
+| Sin flancos ni bytes | Alimentación, GND común, TX2 hacia RXD y retorno desde TXD por el divisor. |
+| Flancos sin bytes o trama incompleta | Niveles de señal, conexiones y velocidad. |
+| Solo eco | Regresó la solicitud. Verifique la alimentación de la sonda, A/B y la dirección. |
+| CRC incorrecto | La trama llegó dañada. Revise las conexiones del bus y la referencia de tierra. |
+| Excepción Modbus | El tercer byte de la respuesta indica el código de error. |
+| Respuesta válida | Se muestran humedad, temperatura y conductividad de la CWT. |
+
+### Prueba conjunta opcional
+
+Para volver a ella, en [main.cpp](../src/main.cpp) comente `#define TEST_CWT`,
+active `#define TEST_CWT_TEMP_MOIST` y vuelva a cargar el programa.
 Cada dos segundos se consultan humedad, temperatura y conductividad de
 la CWT, temperatura del DS18B20 e índice de humedad del HW-101. La página
 muestra también el ADC de 12 bits. Los extremos 0 y 4095 indican que se

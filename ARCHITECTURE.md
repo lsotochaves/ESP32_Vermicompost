@@ -4,8 +4,10 @@ El monitor usa una sola imagen de firmware para ESP32 con PlatformIO y Arduino.
 El prototipo explora cómo adquirir lecturas, transmitirlas por lotes y usar
 *deep sleep* entre ciclos. La política de adquisición, envío y sueño está abierta.
 
-La compilación predeterminada activa `TEST_CWT_TEMP_MOIST` en
-[`src/main.cpp`](src/main.cpp). La [prueba conjunta](hardware_tests/test_cwt_temp_moist.cpp)
+La compilación predeterminada activa `TEST_CWT` en [`src/main.cpp`](src/main.cpp).
+El [diagnóstico de la CWT](hardware_tests/test_cwt.cpp) consulta únicamente
+esa sonda cada segundo y muestra el resultado por WiFi y por serie.
+La [prueba conjunta](hardware_tests/test_cwt_temp_moist.cpp) (`TEST_CWT_TEMP_MOIST`)
 consulta cada dos segundos la CWT (ID 1), el DS18B20 (ID 2) y el HW-101
 (ID 3). Sirve la última muestra por HTTP en la red WiFi local mediante
 [`MonitorWeb.h`](hardware_tests/MonitorWeb.h). El ciclo con memoria RTC,

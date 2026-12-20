@@ -1,5 +1,25 @@
 # Pruebas de Hardware — Vermicompost Monitor
 
+## CWT · Alineación de la respuesta Modbus
+
+En 14 consultas por WiFi con el firmware anterior, RX2 registró 22 flancos
+descendentes por consulta y el receptor se detuvo al recibir 11 bytes.
+Las capturas comenzaban con `24`, `34` o `68`, seguidos por
+`00 00 00 03 05 CB 01 03 06 00`. Los seis bytes anteriores a `01 03 06`
+coinciden con el final de la solicitud. El origen de ese prefijo sigue
+sin confirmar. La captura no contiene una respuesta completa ni su CRC.
+
+En la [prueba de escritorio](tests/cwt_response.cpp), las capturas originales
+se clasifican como incompletas. Al añadir los siete bytes sintéticos de una
+respuesta válida, el receptor recupera la trama tras descartar el prefijo.
+También se verificaron eco completo, cabeceras solapadas, CRC incorrecto,
+excepciones y ausencia de respuesta. La prueba compila con C++11 sin Arduino.
+
+**Verificación física pendiente tras el flash.** Consulte
+[las lecturas](http://vermicompost.local/lecturas) con la sonda alimentada.
+Compruebe el CRC y las tres medidas en varias consultas consecutivas.
+Registre `RX total`, `Bytes descartados`, `Trama` y `RX hex` si falla.
+
 ## DS18B20 — Sensor de Temperatura
 
 ### Prueba de temperatura con la mano

@@ -1,6 +1,6 @@
 // Comentar ambas pruebas para volver al ciclo con deep sleep.
-#define TEST_CWT_TEMP_MOIST
-// #define TEST_CWT
+// #define TEST_CWT_TEMP_MOIST
+#define TEST_CWT
 
 #if defined(TEST_CWT_TEMP_MOIST) || defined(TEST_CWT)
 // PlatformIO busca las dependencias de la prueba desde src.

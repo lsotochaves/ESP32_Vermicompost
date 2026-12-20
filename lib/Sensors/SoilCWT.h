@@ -1,11 +1,18 @@
 #pragma once
 #include "core/ISensor.h"
+#include "CwtResponse.h"
 #include <HardwareSerial.h>
 
 namespace vermi {
 
 class SoilCWT : public ISensor {
 public:
+    using Status = CwtResponse::Status;
+    struct Diagnostic : CwtResponse {
+        size_t written = 0;
+    };
+    const Diagnostic& diagnostic() const { return _diag; }
+
     SoilCWT(uint16_t id, HardwareSerial& port, int rxPin, int txPin)
         : _id(id), _port(port), _rxPin(rxPin), _txPin(txPin) {}
 
@@ -20,6 +27,7 @@ private:
     HardwareSerial& _port;
     int _rxPin;
     int _txPin;
+    Diagnostic _diag;
 };
 
 } // namespace vermi

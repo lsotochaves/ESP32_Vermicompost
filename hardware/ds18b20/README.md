@@ -58,8 +58,8 @@ del cable y la estanqueidad de la sonda. La alimentación parásita requiere un
   Reportar una desconexión o lectura fallida como fallo de adquisición.
 - La [bitácora de banco](../../Pruebas.md#ds18b20--sensor-de-temperatura) registra
   respuesta al calentamiento, reconexión y un ciclo de lectura tras *deep sleep*.
-  [main.cpp](../../src/main.cpp) activa la [prueba conjunta por WiFi](../../hardware_tests/test_cwt_temp_moist.cpp)
-  con el DS18B20 en D4. El ciclo alternativo con sueño profundo lo deja desactivado.
+  La [prueba conjunta por WiFi](../../hardware_tests/test_cwt_temp_moist.cpp)
+  usa D4. El diagnóstico exclusivo de la CWT deja desactivado el DS18B20.
 - **Verificación pendiente.** Comparar la sonda con un termómetro de referencia
   en el rango de uso y registrar la unidad ensayada, el método y las diferencias
   observadas. Los ensayos funcionales existentes no cuantifican la exactitud.
